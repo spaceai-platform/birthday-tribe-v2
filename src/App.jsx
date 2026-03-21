@@ -1,120 +1,268 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import heroImg from './assets/hero.png'
-import './App.css'
+Label chat
+Today
+import { useState, useEffect } from 'react'
+import { supabase } from './lib/supabase'
 
 function App() {
-  const [count, setCount] = useState(0)
+  const [email, setEmail] = useState('')
+  const [code, setCode] = useState('')
+  const [step, setStep] = useState('email') // email → verify → loggedIn
+  const [user, setUser] = useState(null)
+  const [loading, setLoading] = useState(false)
+
+  // Check session on load
+  useEffect(() => {
+    const checkUser = async () => {
+      const { data } = await supabase.auth.getUser()
+      if (data?.user) {
+        setUser(data.user)
+        setStep('loggedIn')
+      }
+    }
+    checkUser()
+  }, [])
+
+  // SEND OTP
+  const sendCode = async () => {
+    if (!email) return alert('Enter email')
+
+    setLoading(true)
+
+    const { error } = await supabase.auth.signInWithOtp({
+      email,
+    })
+
+    if (error) {
+      alert(error.message)
+    } else {
+      alert('Verification code sent!')
+      setStep('verify')
+    }
+
+    setLoading(false)
+  }
+
+  // VERIFY OTP
+  const verifyCode = async () => {
+    if (!code) return alert('Enter code')
+
+    setLoading(true)
+
+    const { data, error } = await supabase.auth.verifyOtp({
+      email,
+      token: code,
+      type: 'email',
+    })
+
+    if (error) {
+      alert(error.message)
+    } else {
+      setUser(data.user)
+      setStep('loggedIn')
+    }
+
+    setLoading(false)
+  }
+
+  // LOGOUT
+  const logout = async () => {
+    await supabase.auth.signOut()
+    setUser(null)
+    setEmail('')
+    setCode('')
+    setStep('email')
+  }
+
+  // ---------------- UI ----------------
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <div style={{ padding: 40, fontFamily: 'sans-serif' }}>
+      <h1>🎂 Birthday Tribe</h1>
 
-      <div className="ticks"></div>
+      {step === 'email' && (
+        <>
+          <h3>Enter your email</h3>
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+          <input
+            type="email"
+            placeholder="you@email.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            style={{ padding: 10, width: 250 }}
+          />
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+          <br /><br />
+
+          <button onClick={sendCode} disabled={loading}>
+            {loading ? 'Sending...' : 'Send Code'}
+          </button>
+        </>
+      )}
+
+      {step === 'verify' && (
+        <>
+          <h3>Enter verification code</h3>
+
+          <input
+            type="text"
+            placeholder="123456"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            style={{ padding: 10, width: 150 }}
+          />
+
+          <br /><br />
+
+          <button onClick={verifyCode} disabled={loading}>
+            {loading ? 'Verifying...' : 'Verify Code'}
+          </button>
+        </>
+      )}
+
+      {step === 'loggedIn' && (
+        <>
+          <h3>Welcome 🎉</h3>
+          <p>{user?.email}</p>
+
+          <button onClick={logout}>
+            Logout
+          </button>
+        </>
+      )}
+    </div>
+  )
+}
+
+export default Appimport { useState, useEffect } from 'react'
+import { supabase } from './lib/supabase'
+
+function App() {
+  const [email, setEmail] = useState('')
+  const [code, setCode] = useState('')
+  const [step, setStep] = useState('email') // email → verify → loggedIn
+  const [user, setUser] = useState(null)
+  const [loading, setLoading] = useState(false)
+
+  // Check session on load
+  useEffect(() => {
+    const checkUser = async () => {
+      const { data } = await supabase.auth.getUser()
+      if (data?.user) {
+        setUser(data.user)
+        setStep('loggedIn')
+      }
+    }
+    checkUser()
+  }, [])
+
+  // SEND OTP
+  const sendCode = async () => {
+    if (!email) return alert('Enter email')
+
+    setLoading(true)
+
+    const { error } = await supabase.auth.signInWithOtp({
+      email,
+    })
+
+    if (error) {
+      alert(error.message)
+    } else {
+      alert('Verification code sent!')
+      setStep('verify')
+    }
+
+    setLoading(false)
+  }
+
+  // VERIFY OTP
+  const verifyCode = async () => {
+    if (!code) return alert('Enter code')
+
+    setLoading(true)
+
+    const { data, error } = await supabase.auth.verifyOtp({
+      email,
+      token: code,
+      type: 'email',
+    })
+
+    if (error) {
+      alert(error.message)
+    } else {
+      setUser(data.user)
+      setStep('loggedIn')
+    }
+
+    setLoading(false)
+  }
+
+  // LOGOUT
+  const logout = async () => {
+    await supabase.auth.signOut()
+    setUser(null)
+    setEmail('')
+    setCode('')
+    setStep('email')
+  }
+
+  // ---------------- UI ----------------
+
+  return (
+    <div style={{ padding: 40, fontFamily: 'sans-serif' }}>
+      <h1>🎂 Birthday Tribe</h1>
+
+      {step === 'email' && (
+        <>
+          <h3>Enter your email</h3>
+
+          <input
+            type="email"
+            placeholder="you@email.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            style={{ padding: 10, width: 250 }}
+          />
+
+          <br /><br />
+
+          <button onClick={sendCode} disabled={loading}>
+            {loading ? 'Sending...' : 'Send Code'}
+          </button>
+        </>
+      )}
+
+      {step === 'verify' && (
+        <>
+          <h3>Enter verification code</h3>
+
+          <input
+            type="text"
+            placeholder="123456"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            style={{ padding: 10, width: 150 }}
+          />
+
+          <br /><br />
+
+          <button onClick={verifyCode} disabled={loading}>
+            {loading ? 'Verifying...' : 'Verify Code'}
+          </button>
+        </>
+      )}
+
+      {step === 'loggedIn' && (
+        <>
+          <h3>Welcome 🎉</h3>
+          <p>{user?.email}</p>
+
+          <button onClick={logout}>
+            Logout
+          </button>
+        </>
+      )}
+    </div>
   )
 }
 
