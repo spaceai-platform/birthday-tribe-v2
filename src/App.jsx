@@ -4,10 +4,9 @@ import { supabase } from './lib/supabase'
 function App() {
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
-  const [step, setStep] = useState('email') // email → verify
+  const [step, setStep] = useState('email')
   const [loading, setLoading] = useState(false)
 
-  // STEP 1: Send OTP
   const sendCode = async () => {
     if (!email) return alert('Enter email')
 
@@ -27,7 +26,6 @@ function App() {
     setLoading(false)
   }
 
-  // STEP 2: Verify OTP
   const verifyCode = async () => {
     if (!code) return alert('Enter code')
 
